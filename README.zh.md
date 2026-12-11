@@ -24,7 +24,7 @@
 
 | 集成点 | 状态 |
 |---|---|
-| 模块能加载；不再因 `@deepseek-ai/*` 导入而激活失败 | **已验证**（真实 Host，2026-12-11） |
+| 模块能加载；不再因 `deepseek-ai/*` 导入而激活失败 | **已验证**（真实 Host，2026-12-11） |
 | `apply()` 执行、四个工具注册成功 | **已验证**（真实 Host） |
 | 目标 profile 里有 `sessionController` | **已验证**——由 `dsh-web-app` bundle 挂载；headless 没有 |
 | 会话 id 从哪个上下文字段解析 | **运行时未验证**——探测了 5 处，`bus_diag` 会报告命中哪个 |
@@ -180,7 +180,7 @@ node --test        # 17 个测试，不需要 Harness
 执行互发拒绝、限流、大小上限、`dryRun`、接口缺失时的失败路径，
 外加一个集成测试：导入 `index.js`、套在假 Host 上、跑通 join → send。
 
-**本包不得 import 任何 `@deepseek-ai/*`。**
+**本包不得 import 任何 `deepseek-ai/*`。**
 装进 profile 的插件，模块解析从自身目录开始而不是 Harness 安装目录，
 裸导入会在激活阶段报 `ERR_MODULE_NOT_FOUND`。
 正确做法：用普通对象 + 原生 JSON Schema 注册工具，通过 `ctx.get(name)` 取 Host 服务，

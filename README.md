@@ -1,6 +1,6 @@
 # dsh-agent-bus
 
-**Cross-session message bus for [DeepSeek Harness](https://github.com/deepseek-ai).**
+**Cross-session message bus for DeepSeek Harness.**
 One hub session dispatches work to up to N worker sessions, and hears back the moment a worker finishes — no polling timer, no copy-paste between windows.
 
 ```
@@ -25,7 +25,7 @@ What has actually been checked, on a real Harness install:
 
 | Integration point | Status |
 |---|---|
-| Module loads; no `@deepseek-ai/*` import fails at activation | **verified** (live host, 2026-12-11) |
+| Module loads; no `deepseek-ai/*` import fails at activation | **verified** (live host, 2026-12-11) |
 | `apply()` runs and the four tools register | **verified** (live host) |
 | `sessionController` is mounted in the target profile | **verified** — the `dsh-web-app` bundle mounts it; headless bundles do not |
 | Which execution-context field carries the session id | **unverified at runtime** — five probes, `bus_diag` reports the winner |
@@ -209,7 +209,7 @@ annotation, request id, mode), worker-to-worker refusal, rate limiting, size
 capping, `dryRun`, the missing-API path, plus an integration test that imports
 `index.js`, applies it to a fake Host and drives join → send end to end.
 
-**Do not import `@deepseek-ai/*` from this package.** A plugin installed into a
+**Do not import `deepseek-ai/*` from this package.** A plugin installed into a
 profile resolves modules from its own directory, not from the Harness
 installation, so a bare import fails at activation with `ERR_MODULE_NOT_FOUND`.
 Register tools with the plain-object form and raw JSON Schema instead, and reach

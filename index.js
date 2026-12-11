@@ -6,7 +6,7 @@
  * session's inbox rather than a poll on a timer.
  *
  * Tool registration deliberately uses the plain-object form and raw JSON Schema,
- * with no import from `@deepseek-ai/*`. A plugin installed into a profile cannot
+ * with no import from `deepseek-ai/*`. A plugin installed into a profile cannot
  * resolve those packages: module resolution starts at the plugin directory, not
  * at the Harness installation, so a bare import fails at activation.
  */
