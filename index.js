@@ -109,7 +109,7 @@ export function apply(ctx, rawConfig) {
       },
       async run(args, exec) {
         const { id } = resolveSessionId(exec)
-        return bus.send({ fromId: id, to: args.to, text: args.text, mode: args.mode })
+        return bus.send({ fromId: id, to: args.to, text: args.text, mode: args.mode, signal: exec?.signal })
       },
     }),
 
@@ -159,4 +159,9 @@ export function apply(ctx, rawConfig) {
   if (registered === 0) {
     throw new Error('dsh-agent-bus: no tool could be registered; is ctx.tools mounted?')
   }
+
+  // One line at activation. Delivery is resolved lazily, because the session
+  // controller mounts after plugin activation in the web/desktop composition;
+  // bus_diag reports the same fact from inside a session.
+  console.log(`[agent-bus] ready · tools=${registered} · delivery=lazy`)
 }

@@ -26,9 +26,10 @@
 |---|---|
 | 模块能加载；不再因 `deepseek-ai/*` 导入而激活失败 | **已验证**（真实 Host，2026-12-11） |
 | `apply()` 执行、四个工具注册成功 | **已验证**（真实 Host） |
-| 目标 profile 里有 `sessionController` | **已验证**——由 `dsh-web-app` bundle 挂载；headless 没有 |
+| 插件能拿到 `sessionController` | **已验证**——它在激活之后几秒才挂载，所以投递是每次调用时惰性解析的 |
+| `prompt` 的请求体形状被接受 | **已验证**——用假会话 id 探测，返回的是 `session/not-found`，不是校验错误 |
 | 会话 id 从哪个上下文字段解析 | **运行时未验证**——探测了 5 处，`bus_diag` 会报告命中哪个 |
-| 消息是否真的唤醒另一个会话 | **未验证**——需要两个活会话 |
+| 消息是否真的唤醒一个活会话 | **未验证**——需要两个会话；现在只剩"会话 id 是否有效"这一个变量 |
 
 后两项需要在 web/桌面 profile 里跑模型。`bus_diag` 和 `dryRun` 就是为这一步准备的：一次调用就能出结论，不用开调试。
 
@@ -49,12 +50,15 @@ Harness 的子代理属于某一个会话：结果回流给启动它的父会话
 投递调用会话控制器的 `prompt`：
 
 ```js
-prompt({
-  requestId,                       // 幂等键
-  sessionId,
-  mode: 'queue' | 'steer',         // queue = 下一轮；steer = 打断当前轮
-  content: [{ type: 'text', text }],
-})
+prompt(
+  {
+    requestId,                     // 幂等键
+    sessionId,
+    mode: 'queue' | 'steer',       // queue = 下一轮；steer = 打断当前轮
+    content: [{ type: 'text', text }],
+  },
+  signal,                          // 必须是真 AbortSignal：控制器会调 throwIfAborted()
+)
 ```
 
 * `queue` 追加到目标收件箱，目标空闲时立即起一轮。

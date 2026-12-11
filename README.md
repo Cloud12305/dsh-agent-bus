@@ -27,9 +27,10 @@ What has actually been checked, on a real Harness install:
 |---|---|
 | Module loads; no `deepseek-ai/*` import fails at activation | **verified** (live host, 2026-12-11) |
 | `apply()` runs and the four tools register | **verified** (live host) |
-| `sessionController` is mounted in the target profile | **verified** — the `dsh-web-app` bundle mounts it; headless bundles do not |
+| `sessionController` is reachable from the plugin | **verified** — it mounts a few seconds *after* activation, so delivery is resolved lazily on each call |
+| The `prompt` request shape is accepted | **verified** — a probe against a bogus session id returned `session/not-found`, not a validation error |
 | Which execution-context field carries the session id | **unverified at runtime** — five probes, `bus_diag` reports the winner |
-| A message actually wakes another session | **unverified** — needs two live sessions |
+| A real message wakes a live session | **unverified** — needs two sessions; the only remaining variable is a valid session id |
 
 The last two need a running model in a web/desktop profile. `bus_diag` and
 `dryRun` exist so that check takes one call instead of a debugging session.
@@ -56,12 +57,15 @@ operation that puts a message into a session's inbox and starts a turn there.
 Delivery calls the session controller's `prompt` operation:
 
 ```js
-prompt({
-  requestId,                       // idempotency key
-  sessionId,
-  mode: 'queue' | 'steer',         // queue = next turn; steer = interrupt current turn
-  content: [{ type: 'text', text }],
-})
+prompt(
+  {
+    requestId,                     // idempotency key
+    sessionId,
+    mode: 'queue' | 'steer',       // queue = next turn; steer = interrupt current turn
+    content: [{ type: 'text', text }],
+  },
+  signal,                          // a real AbortSignal; the controller calls throwIfAborted()
+)
 ```
 
 * `queue` appends to the target inbox and starts a turn when the target is idle.
