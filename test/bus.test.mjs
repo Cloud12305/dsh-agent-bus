@@ -6,12 +6,16 @@ import { createBus } from '../lib/bus.js'
 
 function fakeHost() {
   const calls = []
+  const sessionController = {
+    async prompt(request) {
+      calls.push(request)
+      return { accepted: true }
+    },
+  }
   const ctx = {
-    sessionController: {
-      async prompt(request) {
-        calls.push(request)
-        return { accepted: true }
-      },
+    sessionController,
+    get(service) {
+      return service === 'sessionController' ? sessionController : undefined
     },
   }
   return { ctx, calls }

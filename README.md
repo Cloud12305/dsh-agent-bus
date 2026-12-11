@@ -15,10 +15,24 @@ One hub session dispatches work to up to N worker sessions, and hears back the m
       push, not poll
 ```
 
-> **Status: alpha (0.1.0).** Verified against Harness `0.2.1-rc.5`. The delivery
-> primitive it relies on is real, but this package's wrapper is new. Read
+> **Status: alpha (0.1.0).** Verified against Harness `0.2.1-rc.5`. Read
 > [Security](#security--read-this-first) before you enable it on a machine that
 > holds credentials.
+
+### Verification status
+
+What has actually been checked, on a real Harness install:
+
+| Integration point | Status |
+|---|---|
+| Module loads; no `@deepseek-ai/*` import fails at activation | **verified** (live host, 2026-12-11) |
+| `apply()` runs and the four tools register | **verified** (live host) |
+| `sessionController` is mounted in the target profile | **verified** — the `dsh-web-app` bundle mounts it; headless bundles do not |
+| Which execution-context field carries the session id | **unverified at runtime** — five probes, `bus_diag` reports the winner |
+| A message actually wakes another session | **unverified** — needs two live sessions |
+
+The last two need a running model in a web/desktop profile. `bus_diag` and
+`dryRun` exist so that check takes one call instead of a debugging session.
 
 ---
 
@@ -59,8 +73,9 @@ agent-origin marker on top of that one primitive.
 
 ## Requirements
 
-* DeepSeek Harness with the `ctx.sessionController.prompt` operation available
-  (run `bus_diag` after install — it reports whether the API resolved).
+* DeepSeek Harness with the `ctx.sessionController.prompt` operation available.
+  It is mounted by the **web/desktop** bundle; a `headless` profile does not have
+  it, so the plugin loads there but cannot deliver. Run `bus_diag` to confirm.
 * Node.js 22+ (the package is ESM and uses `node:test` for its own tests).
 * A profile whose `.dsh` patch you can edit.
 
@@ -186,12 +201,19 @@ text marker.
 ## Development
 
 ```sh
-node --test        # 11 unit tests, no Harness required
+node --test        # 17 tests, no Harness required
 ```
 
 The tests cover config validation, slot accounting, delivery shape (prefix,
 annotation, request id, mode), worker-to-worker refusal, rate limiting, size
-capping, `dryRun`, and the missing-API path.
+capping, `dryRun`, the missing-API path, plus an integration test that imports
+`index.js`, applies it to a fake Host and drives join → send end to end.
+
+**Do not import `@deepseek-ai/*` from this package.** A plugin installed into a
+profile resolves modules from its own directory, not from the Harness
+installation, so a bare import fails at activation with `ERR_MODULE_NOT_FOUND`.
+Register tools with the plain-object form and raw JSON Schema instead, and reach
+Host services through `ctx.get(name)` so a profile without them still loads.
 
 Paths and layout:
 

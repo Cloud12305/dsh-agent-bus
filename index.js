@@ -5,11 +5,12 @@
  * back the moment a worker finishes, because delivery is a push into the target
  * session's inbox rather than a poll on a timer.
  *
- * The plugin exposes four model-facing tools and no UI. It never writes files and
- * holds no state on disk: the registry lives in memory for the life of the Host.
+ * Tool registration deliberately uses the plain-object form and raw JSON Schema,
+ * with no import from `@deepseek-ai/*`. A plugin installed into a profile cannot
+ * resolve those packages: module resolution starts at the plugin directory, not
+ * at the Harness installation, so a bare import fails at activation.
  */
 
-import { defineTool } from '@deepseek-ai/dsh-tools'
 import { normalizeConfig } from './lib/config.js'
 import { createBus } from './lib/bus.js'
 import { resolveSessionId, describeProbes } from './lib/session-id.js'
@@ -17,142 +18,145 @@ import { resolveSessionId, describeProbes } from './lib/session-id.js'
 export const name = 'agent-bus'
 export const inject = ['tools']
 
-const jsonOutput = {
-  schema: { type: 'json' },
-  render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
+const OUTPUT_SCHEMA = {
+  type: 'object',
+  properties: { text: { type: 'string' } },
+  required: ['text'],
+  additionalProperties: false,
 }
 
-function fail(error) {
-  const code = error?.code ?? 'bus-error'
-  const message = error instanceof Error ? error.message : String(error)
-  return new Error(`${code}: ${message}`)
+function renderText(_args, value) {
+  return [{ type: 'text', text: String(value?.text ?? '') }]
+}
+
+function defineBusTool({ name, description, parameters, run }) {
+  return {
+    name,
+    description,
+    parameters,
+    output: { schema: OUTPUT_SCHEMA, render: renderText },
+    timeoutMs: 30_000,
+    isConcurrencySafe: () => true,
+    async execute(args, exec) {
+      try {
+        const payload = await run(args ?? {}, exec)
+        return { text: JSON.stringify(payload, null, 2) }
+      } catch (error) {
+        const code = error?.code ?? 'bus-error'
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(`${code}: ${message}`)
+      }
+    },
+  }
 }
 
 export function apply(ctx, rawConfig) {
   const cfg = normalizeConfig(rawConfig)
+  const bus = createBus(ctx, cfg)
 
-  ctx.effect(() => {
-    const bus = createBus(ctx, cfg)
-    const disposers = []
-
-    const register = (tool) => {
-      const dispose = ctx.tools.register(tool)
-      if (typeof dispose === 'function') disposers.push(dispose)
-    }
-
-    register(
-      defineTool({
-        name: 'bus_join',
-        description:
-          'Join the cross-session message bus as "hub" or "worker". ' +
-          'A hub may message any worker; a worker may message the hub. ' +
-          'Call this once per session before send_ing or receiving.',
-        parameters: {
+  const tools = [
+    defineBusTool({
+      name: 'bus_join',
+      description:
+        'Join the cross-session message bus as "hub" or "worker". ' +
+        'A hub may message any worker; a worker may message the hub. ' +
+        'Call once per session before sending.',
+      parameters: {
+        type: 'object',
+        properties: {
           role: {
             type: 'string',
-            required: true,
-            description: 'Either "hub" (the orchestrator) or "worker" (an executor).',
+            enum: ['hub', 'worker'],
+            description: 'The orchestrator (hub) or an executor (worker).',
           },
           label: {
             type: 'string',
-            description: 'Short human-readable name, unique among joined sessions.',
+            description: 'Short name unique among joined sessions; used as the send address.',
           },
         },
-        output: jsonOutput,
-        async execute(args, exec) {
-          const { id, source } = resolveSessionId(exec)
-          try {
-            const member = bus.join({ id, role: args.role, label: args.label })
-            return {
-              ...member,
-              resolvedFrom: source,
-              roster: bus.roster(),
-              diagnostics: bus.diagnostics(),
-            }
-          } catch (error) {
-            throw fail(error)
-          }
-        },
-      }),
-    )
+        required: ['role'],
+        additionalProperties: false,
+      },
+      async run(args, exec) {
+        const { id, source } = resolveSessionId(exec)
+        const member = bus.join({ id, role: args.role, label: args.label })
+        return { ...member, resolvedFrom: source, roster: bus.roster(), diagnostics: bus.diagnostics() }
+      },
+    }),
 
-    register(
-      defineTool({
-        name: 'bus_send',
-        description:
-          'Deliver a message into another joined session, which starts a turn there immediately. ' +
-          'Returns once accepted — it does not wait for the recipient to answer. ' +
-          'Use mode "steer" only to interrupt a turn already in progress.',
-        parameters: {
-          to: {
-            type: 'string',
-            required: true,
-            description: 'Target session id or joined label.',
-          },
+    defineBusTool({
+      name: 'bus_send',
+      description:
+        'Deliver a message into another joined session, which starts a turn there immediately. ' +
+        'Returns once accepted — it does not wait for the recipient to answer. ' +
+        'Use mode "steer" only to interrupt a turn already in progress.',
+      parameters: {
+        type: 'object',
+        properties: {
+          to: { type: 'string', description: 'Target session id or joined label.' },
           text: {
             type: 'string',
-            required: true,
             description: 'Message body. Keep it short; send file paths instead of file contents.',
           },
           mode: {
             type: 'string',
-            description: 'Delivery mode: "queue" (default) or "steer".',
+            enum: ['queue', 'steer'],
+            description: 'Delivery mode. Defaults to queue.',
           },
         },
-        output: jsonOutput,
-        async execute(args, exec) {
-          const { id } = resolveSessionId(exec)
-          try {
-            return await bus.send({ fromId: id, to: args.to, text: args.text, mode: args.mode })
-          } catch (error) {
-            throw fail(error)
-          }
-        },
-      }),
-    )
+        required: ['to', 'text'],
+        additionalProperties: false,
+      },
+      async run(args, exec) {
+        const { id } = resolveSessionId(exec)
+        return bus.send({ fromId: id, to: args.to, text: args.text, mode: args.mode })
+      },
+    }),
 
-    register(
-      defineTool({
-        name: 'bus_roster',
-        description:
-          'List every joined session with its role, label and slot usage, plus delivery diagnostics.',
-        parameters: {},
-        output: jsonOutput,
-        async execute() {
-          return { members: bus.roster(), diagnostics: bus.diagnostics() }
-        },
-      }),
-    )
+    defineBusTool({
+      name: 'bus_roster',
+      description: 'List every joined session with its role, label and slot usage, plus delivery diagnostics.',
+      parameters: { type: 'object', properties: {} },
+      async run() {
+        return { members: bus.roster(), diagnostics: bus.diagnostics() }
+      },
+    }),
 
-    register(
-      defineTool({
-        name: 'bus_diag',
-        description:
-          'Report which Harness capabilities this plugin could resolve: whether the prompt API ' +
-          'is reachable, and which execution-context field carried the calling session id. ' +
-          'Run this first when a send does nothing.',
-        parameters: {},
-        output: jsonOutput,
-        async execute(_args, exec) {
-          const { id, source } = resolveSessionId(exec)
-          return {
-            sessionId: id,
-            resolvedFrom: source,
-            probes: describeProbes(),
-            capabilities: bus.diagnostics(),
-          }
-        },
-      }),
-    )
-
-    return () => {
-      for (const dispose of disposers) {
-        try {
-          dispose()
-        } catch {
-          /* a failed teardown must not mask the others */
+    defineBusTool({
+      name: 'bus_diag',
+      description:
+        'Report which Harness capabilities this plugin resolved: whether the prompt API is reachable, ' +
+        'and which execution-context field carried the calling session id. ' +
+        'Run this first when a send does nothing.',
+      parameters: { type: 'object', properties: {} },
+      async run(_args, exec) {
+        const { id, source } = resolveSessionId(exec)
+        return {
+          sessionId: id,
+          resolvedFrom: source,
+          probes: describeProbes(),
+          capabilities: bus.diagnostics(),
         }
+      },
+    }),
+  ]
+
+  let registered = 0
+  for (const tool of tools) {
+    try {
+      ctx.tools.register(tool)
+      registered += 1
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      try {
+        ctx.logger?.error?.(`[agent-bus] ${tool.name} not registered: ${message}`)
+      } catch {
+        /* logging must not mask registration failure */
       }
     }
-  })
+  }
+
+  if (registered === 0) {
+    throw new Error('dsh-agent-bus: no tool could be registered; is ctx.tools mounted?')
+  }
 }

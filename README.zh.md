@@ -16,8 +16,21 @@
 ```
 
 > **状态：alpha（0.1.0）**，已在 Harness `0.2.1-rc.5` 上核对接口。
-> 底层投递原语是真实存在的，但本包的封装是新的。
 > 在存有凭据的机器上启用前，请先读[安全](#安全必读)。
+
+### 验证状态
+
+在真实 Harness 安装上实际核对过的：
+
+| 集成点 | 状态 |
+|---|---|
+| 模块能加载；不再因 `@deepseek-ai/*` 导入而激活失败 | **已验证**（真实 Host，2026-12-11） |
+| `apply()` 执行、四个工具注册成功 | **已验证**（真实 Host） |
+| 目标 profile 里有 `sessionController` | **已验证**——由 `dsh-web-app` bundle 挂载；headless 没有 |
+| 会话 id 从哪个上下文字段解析 | **运行时未验证**——探测了 5 处，`bus_diag` 会报告命中哪个 |
+| 消息是否真的唤醒另一个会话 | **未验证**——需要两个活会话 |
+
+后两项需要在 web/桌面 profile 里跑模型。`bus_diag` 和 `dryRun` 就是为这一步准备的：一次调用就能出结论，不用开调试。
 
 ---
 
@@ -52,7 +65,8 @@ prompt({
 
 ## 依赖
 
-* Harness 提供 `ctx.sessionController.prompt`（安装后跑一次 `bus_diag` 即可确认）。
+* Harness 提供 `sessionController.prompt`。它由 **web/桌面** bundle 挂载；`headless` profile 没有，
+  所以插件在 headless 里能加载但无法投递。跑一次 `bus_diag` 即可确认。
 * Node.js 22+（ESM，测试用 `node:test`）。
 * 一个你能编辑 `cordis.patch.yml` 的 profile。
 
@@ -159,11 +173,18 @@ runtime-context | working-directory | user-approval | ptc-mode | tool-registry |
 ## 开发
 
 ```sh
-node --test        # 11 个单元测试，不需要 Harness
+node --test        # 17 个测试，不需要 Harness
 ```
 
 覆盖：配置校验、名额核算、投递体形状（前缀、警示、requestId、mode）、
-执行互发拒绝、限流、大小上限、`dryRun`、以及接口缺失时的失败路径。
+执行互发拒绝、限流、大小上限、`dryRun`、接口缺失时的失败路径，
+外加一个集成测试：导入 `index.js`、套在假 Host 上、跑通 join → send。
+
+**本包不得 import 任何 `@deepseek-ai/*`。**
+装进 profile 的插件，模块解析从自身目录开始而不是 Harness 安装目录，
+裸导入会在激活阶段报 `ERR_MODULE_NOT_FOUND`。
+正确做法：用普通对象 + 原生 JSON Schema 注册工具，通过 `ctx.get(name)` 取 Host 服务，
+这样即使某个 profile 没有该服务，插件仍能加载。
 
 ```
 index.js            apply(ctx, config)：注册四个工具
