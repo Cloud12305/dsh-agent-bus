@@ -1,0 +1,13 @@
+# dsh-agent-bus bundle: one host plugin row.
+# Edit `config` to taste; every field is optional and falls back to a safe default.
+- insert:
+    - id: agent-bus
+      name: dsh-agent-bus
+      config:
+        prefix: "[bus]"
+        maxWorkers: 3
+        allowWorkerToWorker: false
+        rateLimitPerMinute: 20
+        maxMessageBytes: 16384
+        annotate: true
+        dryRun: false

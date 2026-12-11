@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent Bus",
+    "description": "Cross-session message bus: one hub dispatches work to worker sessions and hears back in real time."
+  }
+}

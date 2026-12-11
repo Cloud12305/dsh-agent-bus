@@ -1,0 +1,51 @@
+{
+  "name": "dsh-agent-bus",
+  "version": "0.1.0",
+  "description": "Cross-session message bus for DeepSeek Harness. One hub session dispatches work to up to N worker sessions and gets results back in real time — no polling, no copy-paste.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Cloud12305",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cloud12305/dsh-agent-bus.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Cloud12305/dsh-agent-bus/issues"
+  },
+  "homepage": "https://github.com/Cloud12305/dsh-agent-bus#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "cordis-plugin",
+    "multi-agent",
+    "orchestration",
+    "cross-session"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
