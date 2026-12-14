@@ -245,3 +245,25 @@ test('observe: a long answer is truncated to forwardMaxChars', async () => {
   assert.equal(calls.length, 1)
   assert.match(calls[0].content[0].text, /truncated at 200 chars/)
 })
+
+test('observe: a worker that reported for itself is not forwarded twice', async () => {
+  const { ctx, calls } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig({ forwardCooldownMs: 0 }))
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+
+  bus.observe('w1', { type: 'turn/start' })
+  // The worker calls bus_send to the hub on its own...
+  await bus.send({ fromId: 'w1', to: 'main', text: 'my own report' })
+  bus.observe('w1', {
+    type: 'assistant/message',
+    message: { content: [{ type: 'text', text: 'same content again' }] },
+  })
+  bus.observe('w1', { type: 'turn/end' })
+  await tick()
+
+  // ...so the automatic relay must stay quiet.
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].content[0].text, /my own report/)
+  assert.equal(bus.diagnostics().observed.skipped, 1)
+})
