@@ -139,7 +139,7 @@ prompt(
 |---|---|
 | `bus_join(role, label?)` | 以 `hub` 或 `worker` 身份加入，每个会话调用一次。 |
 | `bus_leave(target?)` | 退出，或移除其他成员。主控可移除任何人，worker 只能移除自己。会释放名额。 |
-| `bus_spawn(label, cwd?, preset?)` | 新建一个顶层会话，并把它以 worker 身份引导加入总线。 |
+| `bus_spawn(label, cwd?, workspaceId?, preset?)` | 在主控所在的工作区里新建一个顶层会话，并引导它以 worker 身份加入总线。 |
 | `bus_send(to, text, mode?)` | 按 id 或标签投递给已加入的会话；返回"已受理"，不等待回复。 |
 | `bus_roster()` | 列出已加入会话的角色、标签与名额占用。 |
 | `bus_diag()` | 报告 prompt 接口是否可用、会话 id 从哪个上下文字段解析到。 |

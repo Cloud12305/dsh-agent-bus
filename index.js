@@ -96,7 +96,13 @@ export function apply(ctx, rawConfig) {
           label: { type: 'string', description: 'Address for the new worker, unique on the bus.' },
           cwd: {
             type: 'string',
-            description: 'Working directory for the new session. Omit to use the default workspace.',
+            description:
+              'Working directory, used only when no workspace resolves. Mutually exclusive with workspaceId.',
+          },
+          workspaceId: {
+            type: 'string',
+            description:
+              'Workspace to group the new session into. Defaults to the hub session\u2019s workspace.',
           },
           preset: { type: 'string', description: 'Optional agent preset id for the new session.' },
         },
@@ -107,6 +113,7 @@ export function apply(ctx, rawConfig) {
         return bus.spawn({
           label: args.label,
           cwd: args.cwd,
+          workspaceId: args.workspaceId,
           preset: args.preset,
           signal: exec?.signal,
         })

@@ -210,6 +210,55 @@ test('spawn: refused when disabled, duplicated, or over the cap', async () => {
   await assert.rejects(() => capped.spawn({ label: 'x' }), /already created 0 sessions/)
 })
 
+test('spawn: groups the new session into the hub workspace', async () => {
+  const created = []
+  const controller = {
+    async create(request) {
+      created.push(request)
+      return { sessionId: 'new-1' }
+    },
+    async prompt() {
+      return { accepted: true }
+    },
+  }
+  const registry = { list: () => [{ id: 'ws-1', path: 'D:/work', sessionIds: ['h'] }] }
+  const ctx = {
+    get: (service) =>
+      service === 'sessionController' ? controller : service === 'workspaceRegistry' ? registry : undefined,
+  }
+  const bus = createBus(ctx, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+
+  // A cwd is supplied, but the hub's workspace wins: create() would otherwise
+  // never attach the session and it would show up ungrouped.
+  const result = await bus.spawn({ label: 't1', cwd: 'D:/elsewhere' })
+  assert.deepEqual(created[0], { workspaceId: 'ws-1' })
+  assert.equal(result.workspaceId, 'ws-1')
+})
+
+test('spawn: an explicit workspaceId overrides discovery', async () => {
+  const created = []
+  const controller = {
+    async create(request) {
+      created.push(request)
+      return { sessionId: 'new-1' }
+    },
+    async prompt() {
+      return { accepted: true }
+    },
+  }
+  const registry = { list: () => [{ id: 'ws-1', path: 'D:/work', sessionIds: ['h'] }] }
+  const ctx = {
+    get: (service) =>
+      service === 'sessionController' ? controller : service === 'workspaceRegistry' ? registry : undefined,
+  }
+  const bus = createBus(ctx, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+
+  await bus.spawn({ label: 't1', workspaceId: 'ws-2' })
+  assert.deepEqual(created[0], { workspaceId: 'ws-2' })
+})
+
 test('leave: the hub evicts a worker and frees its slot', () => {
   const { ctx } = fakeHost()
   const bus = createBus(ctx, normalizeConfig({ maxWorkers: 1 }))

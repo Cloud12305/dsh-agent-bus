@@ -157,7 +157,7 @@ failing at the first message.
 |---|---|
 | `bus_join(role, label?)` | Join as `hub` or `worker`. Call once per session. |
 | `bus_leave(target?)` | Leave, or remove another member. The hub may evict any member; a worker only itself. Frees a slot. |
-| `bus_spawn(label, cwd?, preset?)` | Create a new top-level session and bootstrap it onto the bus as a worker. |
+| `bus_spawn(label, cwd?, workspaceId?, preset?)` | Create a new top-level session in the hub's workspace and bootstrap it as a worker. |
 | `bus_send(to, text, mode?)` | Deliver to a joined session by id or label. Returns on acceptance, not on reply. |
 | `bus_roster()` | List joined sessions, roles, labels, slot usage. |
 | `bus_diag()` | Report whether the prompt API resolved and which context field carried the session id. |
