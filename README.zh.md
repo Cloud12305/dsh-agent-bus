@@ -76,6 +76,11 @@ prompt(
 
 插件在这个原语之上加了注册表、限流、消息大小上限，以及固定的"来自 AI"标记。
 
+**自动转发。** 已加入的 worker 一轮结束时，插件**自己**把它最后的输出转给主控，
+不再依赖 worker 记得调 `bus_send`——那是纯模型驱动汇报最大的可靠性缺口。
+`bus_diag().observed` 会统计会话事件数、轮次结束数、已转发数与跳过数，
+接线失效会表现为一个数字，而不是一片沉默。
+
 ## 依赖
 
 * Harness 提供 `sessionController.prompt`。它由 **web/桌面** bundle 挂载；`headless` profile 没有，
@@ -119,6 +124,9 @@ prompt(
 | `rateLimitPerMinute` | `20` | 每分钟全局发送预算；`0` 关闭限流。 |
 | `maxMessageBytes` | `16384` | 单条消息字节上限（UTF-8）。 |
 | `annotate` | `true` | 追加一行固定提示，标明消息来自 AI 而非人类。 |
+| `autoForward` | `true` | worker 一轮结束时，自动把它的最终回答转给主控。 |
+| `forwardMaxChars` | `4000` | 自动转发的字符上限，超长截断。 |
+| `forwardCooldownMs` | `2000` | 同一 worker 两次自动转发的最小间隔。 |
 | `dryRun` | `false` | 不真正投递，只返回预览。用来安全地验证接线。 |
 
 配置非法时在激活阶段一次性报出全部问题，而不是等到第一条消息才失败。

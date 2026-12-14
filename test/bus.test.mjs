@@ -182,3 +182,66 @@ test('send: a build without the prompt API fails loudly', async () => {
     /prompt is not available/,
   )
 })
+
+const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+test('observe: a worker turn end forwards its final answer to the hub', async () => {
+  const { ctx, calls } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+
+  bus.observe('w1', { type: 'turn/start' })
+  bus.observe('w1', {
+    type: 'assistant/message',
+    message: { content: [{ type: 'text', text: 'done: 3 files changed' }] },
+  })
+  bus.observe('w1', { type: 'turn/end' })
+  await tick()
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].sessionId, 'h')
+  assert.match(calls[0].content[0].text, /done: 3 files changed/)
+  assert.equal(bus.diagnostics().observed.forwarded, 1)
+})
+
+test('observe: the hub own turns are never forwarded', async () => {
+  const { ctx, calls } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+
+  bus.observe('h', { type: 'assistant/message', message: { content: [{ type: 'text', text: 'x' }] } })
+  bus.observe('h', { type: 'turn/end' })
+  await tick()
+
+  assert.equal(calls.length, 0)
+})
+
+test('observe: unjoined sessions and autoForward=false are ignored', async () => {
+  const { ctx, calls } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig({ autoForward: false }))
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+
+  bus.observe('stranger', { type: 'turn/end' })
+  bus.observe('w1', { type: 'assistant/message', message: { content: [{ type: 'text', text: 'x' }] } })
+  bus.observe('w1', { type: 'turn/end' })
+  await tick()
+
+  assert.equal(calls.length, 0)
+})
+
+test('observe: a long answer is truncated to forwardMaxChars', async () => {
+  const { ctx, calls } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig({ forwardMaxChars: 200 }))
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+
+  bus.observe('w1', { type: 'assistant/message', message: { content: [{ type: 'text', text: 'y'.repeat(500) }] } })
+  bus.observe('w1', { type: 'turn/end' })
+  await tick()
+
+  assert.equal(calls.length, 1)
+  assert.match(calls[0].content[0].text, /truncated at 200 chars/)
+})

@@ -184,5 +184,26 @@ export function apply(ctx, rawConfig) {
   // One line at activation. Delivery is resolved lazily, because the session
   // controller mounts after plugin activation in the web/desktop composition;
   // bus_diag reports the same fact from inside a session.
-  console.log(`[agent-bus] ready · tools=${registered} · delivery=lazy`)
+  // Auto-forward: when a worker's turn ends, the plugin relays that worker's
+  // final answer to the hub on its own. Without this the worker has to remember
+  // to call bus_send, and a forgotten call looks exactly like work in progress.
+  let observing = false
+  if (typeof ctx.on === 'function') {
+    try {
+      ctx.on('session/event', (session, event) => {
+        try {
+          bus.observe(session, event)
+        } catch {
+          /* observation must never break the turn it is watching */
+        }
+      })
+      observing = true
+    } catch {
+      /* older builds may not expose the event; bus_send still works */
+    }
+  }
+
+  console.log(
+    `[agent-bus] ready · tools=${registered} · delivery=lazy · auto-forward=${observing ? 'on' : 'unavailable'}`,
+  )
 }

@@ -83,6 +83,12 @@ prompt(
 The plugin adds a registry, a rate limiter, a message cap, and a fixed
 agent-origin marker on top of that one primitive.
 
+**Auto-forward.** When a joined worker's turn ends, the plugin relays that
+worker's last text to the hub by itself. The worker no longer has to remember to
+call `bus_send`, which was the main reliability gap of a model-driven report.
+`bus_diag().observed` counts session events, turn ends, forwards and skips, so a
+wiring failure shows up as a number instead of as silence.
+
 ## Requirements
 
 * DeepSeek Harness with the `ctx.sessionController.prompt` operation available.
@@ -135,6 +141,9 @@ All fields optional.
 | `rateLimitPerMinute` | `20` | Global outbound budget per rolling minute. `0` disables it. |
 | `maxMessageBytes` | `16384` | Byte cap for one message (UTF-8). |
 | `annotate` | `true` | Append a fixed caution line marking the message as agent-origin. |
+| `autoForward` | `true` | When a worker's turn ends, relay its final answer to the hub automatically. |
+| `forwardMaxChars` | `4000` | Character cap for an auto-forwarded answer; longer text is truncated. |
+| `forwardCooldownMs` | `2000` | Minimum gap between two auto-forwards from the same worker. |
 | `dryRun` | `false` | Deliver nothing; return a preview instead. Use this to test wiring safely. |
 
 Invalid values fail activation with one error listing every problem, rather than
