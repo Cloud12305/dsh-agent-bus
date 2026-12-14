@@ -71,6 +71,8 @@ prompt(
 
 * Harness 提供 `sessionController.prompt`。它由 **web/桌面** bundle 挂载；`headless` profile 没有，
   所以插件在 headless 里能加载但无法投递。跑一次 `bus_diag` 即可确认。
+* **只支持顶层会话**。会话控制器把子代理持有的会话挡在 `prompt` 之外：子代理可以 `bus_join`，
+  但投递给它会失败并报 `subagent-not-addressable`。每个执行会话请单独开一个对话。
 * Node.js 22+（ESM，测试用 `node:test`）。
 * 一个你能编辑 `cordis.patch.yml` 的 profile。
 
@@ -161,6 +163,8 @@ runtime-context | working-directory | user-approval | ptc-mode | tool-registry |
 ## 已知限制
 
 * **注册表在内存里**：Host 重启后清空，各会话需重新 `bus_join`。没有持久化，没有跨重启队列。
+* **只支持顶层会话**：被委派的子代理可以加入名单，但永远不能作为投递目标——会话控制器会拒绝。
+  这是平台边界，不是缺功能。
 * **会话 id 是尽力解析**：执行上下文在不同构建里字段名不统一，`lib/session-id.js` 按顺序探测，`bus_diag` 会告诉你命中的是哪一个。
 * **没有投递回执**：`bus_send` 只表示"已受理"，不代表对方读过或照做。
 * **没有界面**：本版是纯 Host 插件，查看名单靠工具调用。

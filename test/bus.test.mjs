@@ -127,6 +127,24 @@ test('send: unknown target names no joined session', async () => {
   await assert.rejects(() => bus.send({ fromId: 'h', to: 'nope', text: 'x' }), /No joined session/)
 })
 
+test('send: a subagent-owned session is reported as unaddressable', async () => {
+  const failing = {
+    async prompt() {
+      throw new Error('session "child-1" is owned by subagent routing')
+    },
+  }
+  const bus = createBus(
+    { get: (service) => (service === 'sessionController' ? failing : undefined) },
+    normalizeConfig(),
+  )
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'child-1', role: 'worker', label: 'probe' })
+  await assert.rejects(
+    () => bus.send({ fromId: 'h', to: 'probe', text: 'x' }),
+    /Only top-level sessions can receive bus messages/,
+  )
+})
+
 test('send: a build without the prompt API fails loudly', async () => {
   const bus = createBus({}, normalizeConfig())
   bus.join({ id: 'h', role: 'hub', label: 'main' })

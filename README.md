@@ -80,6 +80,9 @@ agent-origin marker on top of that one primitive.
 * DeepSeek Harness with the `ctx.sessionController.prompt` operation available.
   It is mounted by the **web/desktop** bundle; a `headless` profile does not have
   it, so the plugin loads there but cannot deliver. Run `bus_diag` to confirm.
+* **Top-level sessions only.** The session controller fences subagent-owned
+  sessions out of `prompt`: a subagent can call `bus_join`, but delivery to it
+  fails with `subagent-not-addressable`. Run each worker as its own conversation.
 * Node.js 22+ (the package is ESM and uses `node:test` for its own tests).
 * A profile whose `.dsh` patch you can edit.
 
@@ -186,6 +189,9 @@ text marker.
 
 * **In-memory registry.** Restarting the Host clears joined sessions; they must
   `bus_join` again. There is no persistence and no queue across restarts.
+* **Top-level sessions only.** A delegated subagent can join the registry but
+  cannot be a delivery target; the session controller rejects it. This is a
+  platform boundary, not a missing feature.
 * **Best-effort session id.** The execution context does not expose one stable
   field name across builds; `lib/session-id.js` probes several shapes and
   `bus_diag` reports which one matched.
