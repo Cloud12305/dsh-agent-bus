@@ -38,10 +38,16 @@ test('plugin: exposes a name and requires the tools service', () => {
   assert.deepEqual(inject, ['tools'])
 })
 
-test('plugin: registers four tools with raw JSON Schema parameters', () => {
+test('plugin: registers five tools with raw JSON Schema parameters', () => {
   const { ctx, registered } = fakeHost()
   apply(ctx, {})
-  assert.deepEqual([...registered.keys()].sort(), ['bus_diag', 'bus_join', 'bus_roster', 'bus_send'])
+  assert.deepEqual([...registered.keys()].sort(), [
+    'bus_diag',
+    'bus_join',
+    'bus_leave',
+    'bus_roster',
+    'bus_send',
+  ])
   for (const tool of registered.values()) {
     assert.equal(tool.parameters.type, 'object')
     assert.equal(typeof tool.execute, 'function')

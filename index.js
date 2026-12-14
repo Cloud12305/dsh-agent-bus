@@ -85,6 +85,27 @@ export function apply(ctx, rawConfig) {
     }),
 
     defineBusTool({
+      name: 'bus_leave',
+      description:
+        'Leave the bus, or remove another joined session. The hub may remove any member; ' +
+        'a worker may remove only itself. Frees a worker slot — use it when a worker is done.',
+      parameters: {
+        type: 'object',
+        properties: {
+          target: {
+            type: 'string',
+            description: 'Label or session id to remove. Omit to remove the calling session.',
+          },
+        },
+        additionalProperties: false,
+      },
+      async run(args, exec) {
+        const { id } = resolveSessionId(exec)
+        return bus.leave({ id, target: args.target })
+      },
+    }),
+
+    defineBusTool({
       name: 'bus_send',
       description:
         'Deliver a message into another joined session, which starts a turn there immediately. ' +

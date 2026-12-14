@@ -145,6 +145,34 @@ test('send: a subagent-owned session is reported as unaddressable', async () => 
   )
 })
 
+test('leave: the hub evicts a worker and frees its slot', () => {
+  const { ctx } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig({ maxWorkers: 1 }))
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'a' })
+  assert.throws(() => bus.join({ id: 'w2', role: 'worker', label: 'b' }), /Worker limit reached/)
+
+  const evicted = bus.leave({ id: 'h', target: 'a' })
+  assert.equal(evicted.removed.id, 'w1')
+
+  // The slot is free again, which is the whole point of bus_leave.
+  bus.join({ id: 'w2', role: 'worker', label: 'b' })
+  assert.equal(bus.roster().filter((m) => m.role === 'worker').length, 1)
+})
+
+test('leave: a worker may only remove itself', () => {
+  const { ctx } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'a' })
+  bus.join({ id: 'w2', role: 'worker', label: 'b' })
+
+  assert.throws(() => bus.leave({ id: 'w1', target: 'b' }), /Only the hub may remove another session/)
+  const self = bus.leave({ id: 'w1' })
+  assert.equal(self.removed.label, 'a')
+  assert.equal(bus.roster().length, 2)
+})
+
 test('send: a build without the prompt API fails loudly', async () => {
   const bus = createBus({}, normalizeConfig())
   bus.join({ id: 'h', role: 'hub', label: 'main' })

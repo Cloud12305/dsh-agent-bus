@@ -26,7 +26,7 @@ What has actually been checked, on a real Harness install:
 | Integration point | Status |
 |---|---|
 | Module loads; no `deepseek-ai/*` import fails at activation | **verified** (live host, 2026-12-11) |
-| `apply()` runs and the four tools register | **verified** (live host) |
+| `apply()` runs and the five tools register | **verified** (live host) |
 | `sessionController` is reachable from the plugin | **verified** — it mounts a few seconds *after* activation, so delivery is resolved lazily on each call |
 | The `prompt` request shape is accepted | **verified** — a probe against a bogus session id returned `session/not-found`, not a validation error |
 | Which execution-context field carries the session id | **verified** — `exec.agent.session.id` (the third probe); `bus_diag` reports which one matched |
@@ -145,6 +145,7 @@ failing at the first message.
 | Tool | Purpose |
 |---|---|
 | `bus_join(role, label?)` | Join as `hub` or `worker`. Call once per session. |
+| `bus_leave(target?)` | Leave, or remove another member. The hub may evict any member; a worker only itself. Frees a slot. |
 | `bus_send(to, text, mode?)` | Deliver to a joined session by id or label. Returns on acceptance, not on reply. |
 | `bus_roster()` | List joined sessions, roles, labels, slot usage. |
 | `bus_diag()` | Report whether the prompt API resolved and which context field carried the session id. |
@@ -236,7 +237,7 @@ Host services through `ctx.get(name)` so a profile without them still loads.
 Paths and layout:
 
 ```
-index.js            apply(ctx, config): registers the four tools
+index.js            apply(ctx, config): registers the five tools
 lib/config.js       defaults, validation
 lib/bus.js          registry, rate limiter, delivery
 lib/session-id.js   execution-context probe

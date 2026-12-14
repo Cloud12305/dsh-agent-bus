@@ -25,7 +25,7 @@
 | 集成点 | 状态 |
 |---|---|
 | 模块能加载；不再因 `deepseek-ai/*` 导入而激活失败 | **已验证**（真实 Host，2026-12-11） |
-| `apply()` 执行、四个工具注册成功 | **已验证**（真实 Host） |
+| `apply()` 执行、五个工具注册成功 | **已验证**（真实 Host） |
 | 插件能拿到 `sessionController` | **已验证**——它在激活之后几秒才挂载，所以投递是每次调用时惰性解析的 |
 | `prompt` 的请求体形状被接受 | **已验证**——用假会话 id 探测，返回的是 `session/not-found`，不是校验错误 |
 | 会话 id 从哪个上下文字段解析 | **已验证**——`exec.agent.session.id`（第 3 个探针），`bus_diag` 会报告命中哪个 |
@@ -128,6 +128,7 @@ prompt(
 | 工具 | 作用 |
 |---|---|
 | `bus_join(role, label?)` | 以 `hub` 或 `worker` 身份加入，每个会话调用一次。 |
+| `bus_leave(target?)` | 退出，或移除其他成员。主控可移除任何人，worker 只能移除自己。会释放名额。 |
 | `bus_send(to, text, mode?)` | 按 id 或标签投递给已加入的会话；返回"已受理"，不等待回复。 |
 | `bus_roster()` | 列出已加入会话的角色、标签与名额占用。 |
 | `bus_diag()` | 报告 prompt 接口是否可用、会话 id 从哪个上下文字段解析到。 |
@@ -204,7 +205,7 @@ node --test        # 17 个测试，不需要 Harness
 这样即使某个 profile 没有该服务，插件仍能加载。
 
 ```
-index.js            apply(ctx, config)：注册四个工具
+index.js            apply(ctx, config)：注册五个工具
 lib/config.js       默认值与校验
 lib/bus.js          注册表、限流、投递
 lib/session-id.js   执行上下文探测
