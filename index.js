@@ -85,6 +85,35 @@ export function apply(ctx, rawConfig) {
     }),
 
     defineBusTool({
+      name: 'bus_spawn',
+      description:
+        'Create a new top-level session and put it on the bus as a worker. ' +
+        'This opens a real conversation (visible in the UI), not a subagent. ' +
+        'The new session bootstraps itself with bus_join; check bus_roster before the first send.',
+      parameters: {
+        type: 'object',
+        properties: {
+          label: { type: 'string', description: 'Address for the new worker, unique on the bus.' },
+          cwd: {
+            type: 'string',
+            description: 'Working directory for the new session. Omit to use the default workspace.',
+          },
+          preset: { type: 'string', description: 'Optional agent preset id for the new session.' },
+        },
+        required: ['label'],
+        additionalProperties: false,
+      },
+      async run(args, exec) {
+        return bus.spawn({
+          label: args.label,
+          cwd: args.cwd,
+          preset: args.preset,
+          signal: exec?.signal,
+        })
+      },
+    }),
+
+    defineBusTool({
       name: 'bus_leave',
       description:
         'Leave the bus, or remove another joined session. The hub may remove any member; ' +

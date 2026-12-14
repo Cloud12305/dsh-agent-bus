@@ -155,6 +155,61 @@ test('join: a duplicate label is refused because it is an address', () => {
   assert.equal(bus.join({ id: 'w1', role: 'worker', label: 'fe' }).rejoined, true)
 })
 
+test('spawn: creates a session and bootstraps it onto the bus', async () => {
+  const created = []
+  const prompts = []
+  const controller = {
+    async create(request) {
+      created.push(request)
+      return { sessionId: 'new-session-1' }
+    },
+    async prompt(request) {
+      prompts.push(request)
+      return { accepted: true }
+    },
+  }
+  const bus = createBus(
+    { get: (service) => (service === 'sessionController' ? controller : undefined) },
+    normalizeConfig(),
+  )
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+
+  const result = await bus.spawn({ label: '登录功能', cwd: 'D:/work' })
+
+  assert.equal(result.sessionId, 'new-session-1')
+  assert.equal(result.bootstrapped, true)
+  assert.deepEqual(created, [{ cwd: 'D:/work' }])
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].sessionId, 'new-session-1')
+  assert.match(prompts[0].content[0].text, /bus_join/)
+  assert.match(prompts[0].content[0].text, /登录功能/)
+})
+
+test('spawn: refused when disabled, duplicated, or over the cap', async () => {
+  const controller = {
+    async create() {
+      return { sessionId: 's' }
+    },
+    async prompt() {
+      return { accepted: true }
+    },
+  }
+  const host = { get: (service) => (service === 'sessionController' ? controller : undefined) }
+
+  const off = createBus(host, normalizeConfig({ allowSpawn: false }))
+  off.join({ id: 'h', role: 'hub', label: 'main' })
+  await assert.rejects(() => off.spawn({ label: 'a' }), /allowSpawn is false/)
+
+  const bus = createBus(host, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'taken' })
+  await assert.rejects(() => bus.spawn({ label: 'taken' }), /already belongs to/)
+
+  const capped = createBus(host, normalizeConfig({ maxSpawned: 0 }))
+  capped.join({ id: 'h', role: 'hub', label: 'main' })
+  await assert.rejects(() => capped.spawn({ label: 'x' }), /already created 0 sessions/)
+})
+
 test('leave: the hub evicts a worker and frees its slot', () => {
   const { ctx } = fakeHost()
   const bus = createBus(ctx, normalizeConfig({ maxWorkers: 1 }))

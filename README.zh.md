@@ -127,6 +127,8 @@ prompt(
 | `autoForward` | `true` | worker 一轮结束时，自动把它的最终回答转给主控。 |
 | `forwardMaxChars` | `4000` | 自动转发的字符上限，超长截断。 |
 | `forwardCooldownMs` | `2000` | 同一 worker 两次自动转发的最小间隔。 |
+| `allowSpawn` | `true` | 允许主控用 `bus_spawn` 自己开执行会话。 |
+| `maxSpawned` | `3` | 一次运行中，插件最多能创建几个会话。 |
 | `dryRun` | `false` | 不真正投递，只返回预览。用来安全地验证接线。 |
 
 配置非法时在激活阶段一次性报出全部问题，而不是等到第一条消息才失败。
@@ -137,6 +139,7 @@ prompt(
 |---|---|
 | `bus_join(role, label?)` | 以 `hub` 或 `worker` 身份加入，每个会话调用一次。 |
 | `bus_leave(target?)` | 退出，或移除其他成员。主控可移除任何人，worker 只能移除自己。会释放名额。 |
+| `bus_spawn(label, cwd?, preset?)` | 新建一个顶层会话，并把它以 worker 身份引导加入总线。 |
 | `bus_send(to, text, mode?)` | 按 id 或标签投递给已加入的会话；返回"已受理"，不等待回复。 |
 | `bus_roster()` | 列出已加入会话的角色、标签与名额占用。 |
 | `bus_diag()` | 报告 prompt 接口是否可用、会话 id 从哪个上下文字段解析到。 |

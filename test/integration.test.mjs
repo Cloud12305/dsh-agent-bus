@@ -47,6 +47,7 @@ test('plugin: registers five tools with raw JSON Schema parameters', () => {
     'bus_leave',
     'bus_roster',
     'bus_send',
+    'bus_spawn',
   ])
   for (const tool of registered.values()) {
     assert.equal(tool.parameters.type, 'object')
