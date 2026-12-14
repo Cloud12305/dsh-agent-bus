@@ -29,11 +29,19 @@ What has actually been checked, on a real Harness install:
 | `apply()` runs and the four tools register | **verified** (live host) |
 | `sessionController` is reachable from the plugin | **verified** — it mounts a few seconds *after* activation, so delivery is resolved lazily on each call |
 | The `prompt` request shape is accepted | **verified** — a probe against a bogus session id returned `session/not-found`, not a validation error |
-| Which execution-context field carries the session id | **unverified at runtime** — five probes, `bus_diag` reports the winner |
-| A real message wakes a live session | **unverified** — needs two sessions; the only remaining variable is a valid session id |
+| Which execution-context field carries the session id | **verified** — `exec.agent.session.id` (the third probe); `bus_diag` reports which one matched |
+| A real message wakes a live session | **verified end to end** — an idle session received the injection, started turn 2, called `bus_send` back, and the hub got the reply |
 
-The last two need a running model in a web/desktop profile. `bus_diag` and
-`dryRun` exist so that check takes one call instead of a debugging session.
+The end-to-end run produced this in the target session's log:
+
+```
+turn/end            turn 1 completed (session idle)
+agent/inbox/spliced the bus message, target: next-turn
+turn/start          turn 2          <- the wake
+user/message        "[bus] main -> ..."
+assistant/message   bus_send({ to: "main", text: "PONG-BUS-OK" })
+turn/end            turn 2 completed
+```
 
 ---
 

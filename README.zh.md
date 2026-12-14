@@ -28,10 +28,19 @@
 | `apply()` 执行、四个工具注册成功 | **已验证**（真实 Host） |
 | 插件能拿到 `sessionController` | **已验证**——它在激活之后几秒才挂载，所以投递是每次调用时惰性解析的 |
 | `prompt` 的请求体形状被接受 | **已验证**——用假会话 id 探测，返回的是 `session/not-found`，不是校验错误 |
-| 会话 id 从哪个上下文字段解析 | **运行时未验证**——探测了 5 处，`bus_diag` 会报告命中哪个 |
-| 消息是否真的唤醒一个活会话 | **未验证**——需要两个会话；现在只剩"会话 id 是否有效"这一个变量 |
+| 会话 id 从哪个上下文字段解析 | **已验证**——`exec.agent.session.id`（第 3 个探针），`bus_diag` 会报告命中哪个 |
+| 消息是否真的唤醒一个活会话 | **端到端已验证**——一个空闲会话收到注入、起了第 2 轮、反向调用 `bus_send`，主控收到了回复 |
 
-后两项需要在 web/桌面 profile 里跑模型。`bus_diag` 和 `dryRun` 就是为这一步准备的：一次调用就能出结论，不用开调试。
+端到端那一跑，在目标会话的日志里留下了这条链：
+
+```
+turn/end            第 1 轮结束，会话空闲
+agent/inbox/spliced 总线消息写入 next-turn
+turn/start          第 2 轮          ← 被唤醒
+user/message        "[bus] main → ..."
+assistant/message   bus_send({ to: "main", text: "PONG-BUS-OK" })
+turn/end            第 2 轮结束
+```
 
 ---
 
