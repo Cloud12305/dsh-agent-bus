@@ -145,6 +145,16 @@ test('send: a subagent-owned session is reported as unaddressable', async () => 
   )
 })
 
+test('join: a duplicate label is refused because it is an address', () => {
+  const { ctx } = fakeHost()
+  const bus = createBus(ctx, normalizeConfig())
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+  assert.throws(() => bus.join({ id: 'w2', role: 'worker', label: 'fe' }), /already belongs to/)
+  // The same session may rejoin under the label it already owns.
+  assert.equal(bus.join({ id: 'w1', role: 'worker', label: 'fe' }).rejoined, true)
+})
+
 test('leave: the hub evicts a worker and frees its slot', () => {
   const { ctx } = fakeHost()
   const bus = createBus(ctx, normalizeConfig({ maxWorkers: 1 }))
