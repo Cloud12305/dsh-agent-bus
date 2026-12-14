@@ -332,6 +332,72 @@ test('observe: the hub own turns are never forwarded', async () => {
   assert.equal(calls.length, 0)
 })
 
+test('recall: removes only messages this bus sent, never a typed one', async () => {
+  const prompts = []
+  const removed = []
+  const controller = {
+    async prompt(request) {
+      prompts.push(request)
+      return { accepted: true }
+    },
+    async projections() {
+      return {
+        values: {
+          inbox: {
+            nextTurn: [
+              { id: 'm1', source: { kind: 'user', rpcId: prompts[0].requestId } },
+              { id: 'm2', source: { kind: 'user', rpcId: 'typed-by-human' } },
+            ],
+          },
+        },
+      }
+    },
+    async updateQueue(request) {
+      removed.push(request.itemId)
+      return { accepted: true }
+    },
+  }
+  const bus = createBus(
+    { get: (service) => (service === 'sessionController' ? controller : undefined) },
+    normalizeConfig(),
+  )
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+  await bus.send({ fromId: 'h', to: 'fe', text: 'first' })
+
+  const result = await bus.recall({ to: 'fe' })
+  assert.equal(result.removed, 1)
+  assert.deepEqual(removed, ['m1'])
+})
+
+test('coalesce: consecutive sends merge into one message when enabled', async () => {
+  const prompts = []
+  const controller = {
+    async prompt(request) {
+      prompts.push(request)
+      return { accepted: true }
+    },
+  }
+  const bus = createBus(
+    { get: (service) => (service === 'sessionController' ? controller : undefined) },
+    normalizeConfig({ coalesceWindowMs: 20 }),
+  )
+  bus.join({ id: 'h', role: 'hub', label: 'main' })
+  bus.join({ id: 'w1', role: 'worker', label: 'fe' })
+
+  const first = await bus.send({ fromId: 'h', to: 'fe', text: 'part one' })
+  assert.equal(first.buffered, true)
+  const second = await bus.send({ fromId: 'h', to: 'fe', text: 'part two' })
+  assert.equal(second.pending, 2)
+  assert.equal(prompts.length, 0)
+
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  assert.equal(prompts.length, 1)
+  const body = prompts[0].content[0].text
+  assert.match(body, /part one/)
+  assert.match(body, /part two/)
+})
+
 test('observe: unjoined sessions and autoForward=false are ignored', async () => {
   const { ctx, calls } = fakeHost()
   const bus = createBus(ctx, normalizeConfig({ autoForward: false }))

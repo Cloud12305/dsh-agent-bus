@@ -146,6 +146,7 @@ All fields optional.
 | `forwardCooldownMs` | `2000` | Minimum gap between two auto-forwards from the same worker. |
 | `allowSpawn` | `true` | Let the hub create worker sessions with `bus_spawn`. |
 | `maxSpawned` | `3` | Upper bound on sessions the plugin may create in one run. |
+| `coalesceWindowMs` | `0` | Merge consecutive sends to one worker within this window. `0` disables merging. |
 | `dryRun` | `false` | Deliver nothing; return a preview instead. Use this to test wiring safely. |
 
 Invalid values fail activation with one error listing every problem, rather than
@@ -158,7 +159,8 @@ failing at the first message.
 | `bus_join(role, label?)` | Join as `hub` or `worker`. Call once per session. |
 | `bus_leave(target?)` | Leave, or remove another member. The hub may evict any member; a worker only itself. Frees a slot. |
 | `bus_spawn(label, cwd?, workspaceId?, preset?)` | Create a new top-level session in the hub's workspace and bootstrap it as a worker. |
-| `bus_send(to, text, mode?)` | Deliver to a joined session by id or label. Returns on acceptance, not on reply. |
+| `bus_send(to, text, mode?, priority?)` | Deliver to a joined session by id or label. `priority: "urgent"` means steer. Returns on acceptance, not on reply. |
+| `bus_recall(to)` | Remove bus messages still queued for a session. Never removes a message the operator typed. |
 | `bus_roster()` | List joined sessions, roles, labels, slot usage. |
 | `bus_diag()` | Report whether the prompt API resolved and which context field carried the session id. |
 

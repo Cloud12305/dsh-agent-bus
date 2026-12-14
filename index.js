@@ -158,7 +158,13 @@ export function apply(ctx, rawConfig) {
           mode: {
             type: 'string',
             enum: ['queue', 'steer'],
-            description: 'Delivery mode. Defaults to queue.',
+            description: 'Delivery mode. Defaults to queue, or to steer when priority is urgent.',
+          },
+          priority: {
+            type: 'string',
+            enum: ['normal', 'urgent'],
+            description:
+              'urgent maps to steer (interrupts the current turn); normal maps to queue. Ignored when mode is set.',
           },
         },
         required: ['to', 'text'],
@@ -166,7 +172,27 @@ export function apply(ctx, rawConfig) {
       },
       async run(args, exec) {
         const { id } = resolveSessionId(exec)
-        return bus.send({ fromId: id, to: args.to, text: args.text, mode: args.mode, signal: exec?.signal })
+        const mode = args.mode ?? (args.priority === 'urgent' ? 'steer' : 'queue')
+        return bus.send({ fromId: id, to: args.to, text: args.text, mode, signal: exec?.signal })
+      },
+    }),
+
+    defineBusTool({
+      name: 'bus_recall',
+      description:
+        'Remove bus messages still queued for a session and not yet claimed by a turn. ' +
+        'Only messages this plugin sent are removed — never a message the operator typed. ' +
+        'Messages a running turn already claimed cannot be recalled; interrupt instead.',
+      parameters: {
+        type: 'object',
+        properties: {
+          to: { type: 'string', description: 'Target session id or joined label.' },
+        },
+        required: ['to'],
+        additionalProperties: false,
+      },
+      async run(args, exec) {
+        return bus.recall({ to: args.to, signal: exec?.signal })
       },
     }),
 

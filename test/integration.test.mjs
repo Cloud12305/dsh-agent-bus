@@ -38,13 +38,14 @@ test('plugin: exposes a name and requires the tools service', () => {
   assert.deepEqual(inject, ['tools'])
 })
 
-test('plugin: registers five tools with raw JSON Schema parameters', () => {
+test('plugin: registers seven tools with raw JSON Schema parameters', () => {
   const { ctx, registered } = fakeHost()
   apply(ctx, {})
   assert.deepEqual([...registered.keys()].sort(), [
     'bus_diag',
     'bus_join',
     'bus_leave',
+    'bus_recall',
     'bus_roster',
     'bus_send',
     'bus_spawn',
@@ -103,6 +104,23 @@ test('plugin: a failing send surfaces as a rejected tool call', async () => {
     () => registered.get('bus_send').execute({ to: 'ghost', text: 'x' }, execAs('sess-hub')),
     /unknown-target/,
   )
+})
+
+test('plugin: priority urgent maps to steer and normal to queue', async () => {
+  const { ctx, registered, calls } = fakeHost()
+  apply(ctx, {})
+  await call(registered.get('bus_join'), { role: 'hub', label: 'main' }, execAs('sess-hub'))
+  await call(
+    registered.get('bus_join'),
+    { role: 'worker', label: 'fe' },
+    execAs('sess-worker'),
+  )
+
+  await call(registered.get('bus_send'), { to: 'fe', text: 'a', priority: 'urgent' }, execAs('sess-hub'))
+  await call(registered.get('bus_send'), { to: 'fe', text: 'b', priority: 'normal' }, execAs('sess-hub'))
+  await call(registered.get('bus_send'), { to: 'fe', text: 'c', mode: 'steer', priority: 'normal' }, execAs('sess-hub'))
+
+  assert.deepEqual(calls.map((request) => request.mode), ['steer', 'queue', 'steer'])
 })
 
 test('plugin: a broken config fails activation', () => {
